@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from MaltaRock.models.lstm import LSTM
     from MaltaRock.models.tree import DecisionTree
     from MaltaRock.models.xgboost import XGBoost
+    from MaltaRock.models.tabpfn import TABPFN
 
 MODEL_MODULES: dict[str, str] = {
     "RandomForest": "MaltaRock.models.forest",
@@ -29,6 +30,7 @@ MODEL_MODULES: dict[str, str] = {
     "XGBoost": "MaltaRock.models.xgboost",
     "LSTM": "MaltaRock.models.lstm",
     "BILSTM": "MaltaRock.models.bilstm",
+    "TABPFN": "MaltaRock.models.tabpfn",
 }
 
 __all__ = ["BaseModel", "ModelDataset", "TabularModel", "get_model_class", *MODEL_MODULES]

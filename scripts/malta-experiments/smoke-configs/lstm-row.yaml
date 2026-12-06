@@ -1,0 +1,38 @@
+# Leakage check requested in review: same model, same 400-well development subset
+# (first 400 wells with a Core-15 label), hyperparameters of final-models/clean/lstm.yaml,
+# split row. Row-wise is NOT the paper's protocol; it only measures inflation.
+model_type: LSTM
+params:
+  hidden_size: 256
+  num_layers: 3
+  dropout: 0.3
+  batch_size: 1024
+  learning_rate: 0.0001
+  num_workers: 8
+  device: cuda
+policy:
+  name: clean-20-wells-smoke
+  total_wells: 20
+  apply_scaling: true
+  apply_presence: false
+  apply_rolling_stats: false
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 42
+  split: row
+trials: 1

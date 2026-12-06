@@ -1,0 +1,39 @@
+# TabPFN feasibility run on the 400-well development subset, well-wise split,
+# Rolling(5) features (best tabular feature set). Context subsampled to 10k training rows.
+model_type: TABPFN
+params:
+  n_estimators: 15
+  device: cuda
+  fit_mode: low_memory
+  n_preprocessing_jobs: 8
+  ignore_pretraining_limits: true
+  subsample_size: 10000
+  predict_batch_size: 50000
+  random_state: 42
+policy:
+  name: rolling(5)-400-wells
+  total_wells: 400
+  apply_scaling: true
+  apply_presence: true
+  apply_rolling_stats: true
+  rolling_window: 5
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 42
+  split: well
+trials: 1

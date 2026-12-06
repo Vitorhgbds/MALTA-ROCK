@@ -1,0 +1,6 @@
+#!/usr/bin/python3
+"""Exec a command with transparent hugepages disabled (PR_SET_THP_DISABLE, inherited)."""
+import ctypes, os, sys
+if ctypes.CDLL(None).prctl(41, 1, 0, 0, 0) != 0:
+    sys.exit("prctl(PR_SET_THP_DISABLE) failed")
+os.execvp(sys.argv[1], sys.argv[1:])

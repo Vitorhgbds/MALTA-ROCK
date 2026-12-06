@@ -165,11 +165,22 @@ class SequenceModel(BaseModel):
         return np.concatenate(outputs) if outputs else np.empty(0, dtype=np.int64)
 
     # -- public API ------------------------------------------------------------
-    def train(self, X: Any, y: Any = None, groups: Any = None) -> Self:
-        """Fit on training wells; early-stop on a validation subset of them."""
+    def train(self, X: Any, y: Any = None, groups: Any = None, target_mask: Any = None) -> Self:
+        """Fit on training wells; early-stop on a validation subset of them.
+
+        ``target_mask`` (row-wise split only) marks the rows whose labels may
+        be used. Windows are then built over the complete wells in ``X`` and
+        only windows centred on a masked row are trained on; the imputer and
+        scaler are fitted on the masked rows only.
+        """
         X, y = _unpack(X, y, "train")
         groups = self._groups(X, groups)
         mask = pd.Series(np.asarray(y, dtype=object)).notna().to_numpy()
+        if target_mask is not None:
+            target_mask = np.asarray(target_mask, dtype=bool)
+            if len(target_mask) != len(mask):
+                raise ValueError("target_mask must have one entry per row of X")
+            target_mask = target_mask[mask]
         X, y = _drop_missing_targets(X, y)
         groups = groups[mask]
 
@@ -179,11 +190,17 @@ class SequenceModel(BaseModel):
         self.feature_names_ = list(X.columns) if isinstance(X, pd.DataFrame) else None
         self.imputer = SimpleImputer(strategy="median")
         self.scaler = StandardScaler()
-        values = self.scaler.fit_transform(self.imputer.fit_transform(X)).astype(np.float32)
+        fit_rows = X if target_mask is None else X[target_mask]
+        self.imputer.fit(fit_rows)
+        self.scaler.fit(self.imputer.transform(fit_rows))
+        values = self.scaler.transform(self.imputer.transform(X)).astype(np.float32)
         self.label_encoder = LabelEncoder()
         targets = self.label_encoder.fit_transform(np.asarray(y, dtype=object))
 
         sequences, rows = self._windows(values, groups)
+        if target_mask is not None:
+            selected = target_mask[rows]
+            sequences, rows = sequences[selected], rows[selected]
         if len(sequences) == 0:
             raise ValueError("No training window fits inside any well; reduce sequence_length.")
         window_targets, window_groups = targets[rows], groups[rows]
@@ -260,10 +277,18 @@ class SequenceModel(BaseModel):
             gc.collect()
         return self
 
-    def predict_rows(self, X: Any, groups: Any = None) -> tuple[np.ndarray, np.ndarray]:
-        """Return ``(predicted_labels, row_positions)`` for every complete window."""
+    def predict_rows(
+        self, X: Any, groups: Any = None, target_mask: Any = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(predicted_labels, row_positions)`` for every complete window.
+
+        With ``target_mask``, only windows centred on a masked row are predicted.
+        """
         groups = self._groups(X, groups)
         sequences, rows = self._windows(self._scaled(X), groups)
+        if target_mask is not None:
+            selected = np.asarray(target_mask, dtype=bool)[rows]
+            sequences, rows = sequences[selected], rows[selected]
         return self.label_encoder.inverse_transform(self._predict_windows(sequences)), rows
 
     def predict(self, X: Any, groups: Any = None) -> pd.Series:
@@ -272,16 +297,21 @@ class SequenceModel(BaseModel):
         index = X.index[rows] if isinstance(X, pd.DataFrame) else pd.Index(rows)
         return pd.Series(labels, index=index, name="prediction")
 
-    def evaluate(self, X: Any, y: Any = None, groups: Any = None) -> dict[str, Any]:
-        """Evaluate on held-out wells (only rows with a complete window are scored)."""
+    def evaluate(self, X: Any, y: Any = None, groups: Any = None, target_mask: Any = None) -> dict[str, Any]:
+        """Evaluate on held-out wells (only rows with a complete window are scored).
+
+        With ``target_mask`` (row-wise split), ``X`` holds complete wells and
+        only the masked rows are scored.
+        """
         X, y = _unpack(X, y, "test")
         groups = self._groups(X, groups)
         y_array = np.asarray(y, dtype=object)
-        predictions, rows = self.predict_rows(X, groups)
+        predictions, rows = self.predict_rows(X, groups, target_mask)
         y_rows = y_array[rows]
         keep = pd.Series(y_rows).notna().to_numpy()
         results = compute_metrics(y_rows[keep], predictions[keep], labels=list(self.label_encoder.classes_))
-        results["n_rows_without_window"] = int(len(y_array) - len(rows))
+        n_scored_candidates = len(y_array) if target_mask is None else int(np.asarray(target_mask, dtype=bool).sum())
+        results["n_rows_without_window"] = int(n_scored_candidates - len(rows))
         logger.info("%s — accuracy %.4f | F1 macro %.4f | F1 weighted %.4f", type(self).__name__,
                     results["accuracy"], results["f1_macro"], results["f1_weighted"])
         return results

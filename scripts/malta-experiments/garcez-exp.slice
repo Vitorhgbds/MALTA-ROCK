@@ -1,0 +1,6 @@
+[Unit]
+Description=garcez experiments (Christian: <=20 cores incl. the TabPFN smoke scope (2), <=200G RAM in total)
+[Slice]
+CPUQuota=1800%
+MemoryMax=200G
+MemorySwapMax=0

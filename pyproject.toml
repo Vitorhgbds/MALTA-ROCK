@@ -24,6 +24,7 @@ dependencies = [
 # LSTM / BILSTM
 deep = ["torch>=2.14.1"]
 xgboost = ["xgboost>=3.4.1"]
+tabpfn = ["tabpfn>=10.3.0"]
 all = ["torch>=2.14.1", "xgboost>=3.4.1"]
 
 [project.scripts]

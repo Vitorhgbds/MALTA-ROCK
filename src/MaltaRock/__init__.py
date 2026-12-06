@@ -57,6 +57,7 @@ _EXPORTS: dict[str, str] = {
     "XGBoost": "MaltaRock.models.xgboost",
     "LSTM": "MaltaRock.models.lstm",
     "BILSTM": "MaltaRock.models.bilstm",
+    "TABPFN": "MaltaRock.models.tabpfn",
     # exceptions
     "MaltaRockError": "MaltaRock.exceptions",
     "DatasetNotFoundError": "MaltaRock.exceptions",
@@ -99,6 +100,7 @@ if TYPE_CHECKING:
     from MaltaRock.models.knn import KNN
     from MaltaRock.models.logistic import LogisticRegression
     from MaltaRock.models.lstm import LSTM
+    from MaltaRock.models.tabpfn import TABPFN
     from MaltaRock.models.tree import DecisionTree
     from MaltaRock.models.xgboost import XGBoost
     from MaltaRock.optimization import optimize

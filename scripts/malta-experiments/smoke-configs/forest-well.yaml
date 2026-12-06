@@ -1,0 +1,36 @@
+# Leakage check requested in review: same model, same 400-well development subset
+# (first 400 wells with a Core-15 label), hyperparameters of final-models/raw/forest.yaml,
+# split well. Row-wise is NOT the paper's protocol; it only measures inflation.
+model_type: RandomForest
+params:
+  n_estimators: 300
+  min_samples_split: 18
+  min_samples_leaf: 10
+  max_features: 0.5
+  n_jobs: 30
+policy:
+  name: raw-20-wells-smoke
+  total_wells: 20
+  apply_scaling: false
+  apply_presence: false
+  apply_rolling_stats: false
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 42
+  split: well
+trials: 1
