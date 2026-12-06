@@ -18,14 +18,17 @@ from typing import Any
 import yaml
 
 from MaltaRock.data.features import fetch_data
+from MaltaRock.data.schema import WELL
 from MaltaRock.data.split import (
     SPLIT_MODES,
     _feature_columns,
     _frame_xy,
+    _partition,
     load_well_assignment,
     row_test_mask,
     sort_rows,
     split_train_test,
+    split_wells,
 )
 from MaltaRock.evaluation.metrics import save_results
 from MaltaRock.models import get_model_class
@@ -83,6 +86,11 @@ def run_experiment(
     model_class = get_model_class(model_type)
     params = dict(config.get("params", {}))
     study_name = f"{model_type.lower()}-policy-{policy.get('name', 'default')}"
+    if "holdout" in policy:
+        if split_file or _is_search_space(params):
+            raise ValueError("A nested holdout run needs fixed params and no --split-file")
+        return _run_nested(features, model_class, params, policy, model_type, split_mode,
+                           study_name, output_dir)
     if split_mode == "row":
         study_name += "-rowwise"
         if _is_search_space(params):
@@ -179,3 +187,77 @@ def _run_rowwise_sequence(
     else:
         logger.info("Results: %s", json.dumps({k: results[k] for k in ("accuracy", "f1_macro", "f1_weighted")}))
     return results
+
+
+def _run_nested(
+    features: Any,
+    model_class: Any,
+    params: dict[str, Any],
+    policy: dict[str, Any],
+    model_type: str,
+    split_mode: str,
+    study_name: str,
+    output_dir: str | Path | None,
+) -> dict[str, Any]:
+    """Nested check of what a split protocol promises against what it delivers.
+
+    The policy key ``holdout: {size, seed}`` sets aside whole wells that no
+    training step touches. On the remaining development wells, the protocol
+    given by ``split`` (``"row"`` or ``"well"``) makes an internal 80/20 split;
+    one model is trained on the internal training part and scored twice: on
+    the internal test part (the score that protocol would report) and on the
+    held-out wells (the score on wells never seen in training).
+    """
+    holdout = dict(policy["holdout"])
+    seed = holdout.get("seed", 42)
+    dev_wells, holdout_wells = split_wells(features[WELL].dropna().unique(), holdout.get("size", 0.2), seed)
+    dev = features[features[WELL].isin(dev_wells)]
+    include_depth = policy.get("include_depth", False)
+    columns = _feature_columns(features, include_depth)
+    inner_size = policy.get("test_size", 0.2)
+    inner_seed = policy.get("random_state", seed)
+    model = model_class(**params)
+    inner_train_wells: list[str] | None = None
+
+    if split_mode == "row" and model_type in _SEQUENCE_MODELS:
+        ordered = sort_rows(dev)
+        X_dev, y_dev = _frame_xy(ordered, columns)
+        is_test = row_test_mask(len(ordered), inner_size, inner_seed)
+        model.train(X_dev, y_dev, target_mask=~is_test)
+        internal = model.evaluate(X_dev, y_dev, target_mask=is_test)
+        n_train, n_test = int((~is_test).sum()), int(is_test.sum())
+    else:
+        split = split_train_test(dev, inner_size, inner_seed, include_depth=include_depth, mode=split_mode)
+        model.train(split.X_train, split.y_train)
+        internal = model.evaluate(split.X_test, split.y_test)
+        n_train, n_test = len(split.X_train), len(split.X_test)
+        if split_mode == "well":
+            inner_train_wells = split.train_wells
+
+    X_hold, y_hold = _partition(features, holdout_wells, columns)
+    delivered = model.evaluate(X_hold, y_hold)
+    experiment = {
+        "model_type": model_type,
+        "params": params,
+        "policy": policy,
+        "split_mode": split_mode,
+        "nested": True,
+        "dataset": features.attrs.get("malta_rock"),
+        "dev_wells": sorted(dev_wells),
+        "holdout_wells": sorted(holdout_wells),
+        "inner_train_wells": inner_train_wells,
+        "n_inner_train_rows": n_train,
+        "n_inner_test_rows": n_test,
+        "n_holdout_rows": len(X_hold),
+    }
+    logger.info("Nested %s split: internal F1 macro %.4f, held-out wells F1 macro %.4f",
+                split_mode, internal["f1_macro"], delivered["f1_macro"])
+    if output_dir is not None:
+        suffix = "rowwise" if split_mode == "row" else "wellwise"
+        out = Path(output_dir) / f"{study_name}-nested-{suffix}-s{seed}"
+        out.mkdir(parents=True, exist_ok=True)
+        save_results(internal, out / "internal.json")
+        save_results(delivered, out / "holdout.json")
+        save_results(experiment, out / "experiment.json")
+        logger.info("Results written to %s", out)
+    return {"internal": internal, "holdout": delivered, "experiment": experiment}

@@ -1,0 +1,42 @@
+# Nested check (review of §7.1): 400-well development subset, Clean features,
+# hyperparameters of final-models/clean/lstm.yaml. 20% of the wells (seed 42) are
+# held out; a well-wise 80/20 split of the other wells gives the internal score, and
+# the same model is then scored on the held-out wells.
+model_type: LSTM
+params:
+  hidden_size: 256
+  num_layers: 3
+  dropout: 0.3
+  batch_size: 1024
+  learning_rate: 0.0001
+  num_workers: 4
+  device: cuda
+policy:
+  name: clean-400-wells
+  total_wells: 400
+  apply_scaling: true
+  apply_presence: false
+  apply_rolling_stats: false
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 42
+  split: well
+  holdout:
+    size: 0.2
+    seed: 42
+trials: 1
