@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "MALTA-ROCK: Rock-type Optimization and Classification Kit"
+version: 1.1.0
+date-released: 2026-12-07
+license: Apache-2.0
+repository-code: "https://github.com/Vitorhgbds/MALTA-ROCK"
+authors:
+  - family-names: Garcez
+    given-names: Vitor Hugo
+    orcid: "https://orcid.org/0009-0004-8762-199X"
+    affiliation: "MALTA, Pontifícia Universidade Católica do Rio Grande do Sul (PUCRS)"
+keywords:
+  - lithology classification
+  - well logs
+  - machine learning
+  - reproducibility

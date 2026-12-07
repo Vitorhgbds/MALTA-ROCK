@@ -98,3 +98,36 @@ def test_save_and_reload_assignment(features, tmp_path):
     assert set(again.train_wells) == set(split.train_wells)
     assert set(again.test_wells) == set(split.test_wells)
     pd.testing.assert_frame_equal(again.X_test, split.X_test)
+
+
+# -- row-wise split (leakage check) -------------------------------------------
+
+def test_row_split_shares_wells_but_not_rows(features):
+    split = MaltaRock.split_train_test(features, test_size=0.2, random_state=42, mode="row")
+    X_train, y_train, X_test, y_test = split
+    assert not set(X_train.index) & set(X_test.index)
+    assert len(X_train) + len(X_test) == len(features)
+    assert len(X_test) == round(0.2 * len(features))
+    assert wells_of(X_train) & wells_of(X_test)
+    for X, y in ((X_train, y_train), (X_test, y_test)):
+        assert X.index.equals(y.index)
+        assert not {"well", "depth", "rock"} & set(X.columns)
+
+
+def test_row_split_is_deterministic_and_matches_mask(features):
+    from MaltaRock.data.split import row_test_mask, sort_rows
+
+    a = MaltaRock.split_train_test(features, random_state=3, mode="row")
+    b = MaltaRock.split_train_test(features.sample(frac=1.0, random_state=0), random_state=3, mode="row")
+    assert a.X_test.index.equals(b.X_test.index)
+    ordered = sort_rows(features)
+    mask = row_test_mask(len(ordered), 0.2, 3)
+    expected = pd.MultiIndex.from_frame(ordered.loc[mask, ["well", "depth"]])
+    assert a.X_test.index.equals(expected)
+
+
+def test_row_split_rejects_explicit_wells_and_unknown_mode(features):
+    with pytest.raises(SplitError):
+        MaltaRock.split_train_test(features, mode="row", test_wells=["W000"])
+    with pytest.raises(SplitError):
+        MaltaRock.split_train_test(features, mode="depth")
