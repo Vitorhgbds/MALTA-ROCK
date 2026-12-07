@@ -144,6 +144,29 @@ Leakage guarantees:
 
   Unknown wells, overlapping lists and empty partitions raise `SplitError`.
 
+## Row-wise split and nested check (leakage experiments)
+
+A row-wise split is available **only to measure leakage**, never as an evaluation protocol. It assigns depth samples, not wells, to train and test, so the same well feeds both partitions, as in studies that split by depth.
+
+- **Select it** with `split: row` in the config `policy`, or with `--split-mode row` on the command line. The default is `well`. A row-wise run writes no `well_split.json`, and `--split-file` is rejected.
+- **Sequence models.** LSTM/BiLSTM windows are built over the whole well; the model trains on windows centred on training rows and is scored on windows centred on test rows. The imputer and scaler are fitted on training rows only.
+- **Nested check.** The policy key `holdout: {size, seed}` sets aside whole wells that no training touches. The remaining wells get an inner split (row-wise or well-wise), one model is trained on the inner training set, and it is scored twice: on the inner test set (`internal.json`, what the protocol reports) and on the held-out wells (`holdout.json`, what the model achieves on new wells). For a given seed, the held-out wells are identical for both inner protocols.
+
+Configurations used in the paper, all with the final hyperparameters fixed:
+
+| Directory (`src/MaltaRock/models/configs/`) | Experiment |
+|---|---|
+| `row-wise-full/` | Random Forest (Rolling(5)) and LSTM (Presence) on the full corpus, well-wise vs row-wise |
+| `row-wise-400/` | Random Forest and LSTM on the 400-well subset, well-wise vs row-wise, three split seeds |
+| `nested-400/` | Nested check on the 400-well subset, Random Forest and LSTM, row-wise and well-wise inner splits, seeds 1, 2 and 42 |
+
+```bash
+malta-rock -d ./data run --model-config src/MaltaRock/models/configs/nested-400/forest-row-s1.yaml \
+    --output results-nested
+python scripts/split-experiments/nested_summary.py results-nested
+python scripts/split-experiments/summarize.py .   # expects results-400/ and results-full/
+```
+
 ## Models
 
 All models share the same interface: `train(X, y)`, `predict(X)`, `evaluate(X, y)`, `save(path)` / `load(path)`, `get_params()` / `set_params()` and `optimize(...)`. The legacy `ModelDataset(train, train_target, test, test_target)` container is still accepted by `train` and `evaluate`.

@@ -1,0 +1,35 @@
+# Investigation: same as forest-well.yaml but with depth as a feature (as in the reference implementation).
+model_type: RandomForest
+params:
+  n_estimators: 300
+  min_samples_split: 10
+  min_samples_leaf: 10
+  max_features: 0.5
+  n_jobs: 30
+policy:
+  name: clean-400-wells-with-depth
+  total_wells: 400
+  apply_scaling: true
+  apply_presence: false
+  apply_rolling_stats: false
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 42
+  split: well
+  include_depth: true
+trials: 1

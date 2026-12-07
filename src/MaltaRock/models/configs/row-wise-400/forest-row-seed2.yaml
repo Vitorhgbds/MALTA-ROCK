@@ -1,0 +1,36 @@
+# Leakage check requested in review: 400-well development subset, hyperparameters of
+# final-models/clean/forest.yaml, split row, split seed 2. Row-wise is NOT the paper's
+# protocol; it only measures how much a depth-based split inflates the scores.
+model_type: RandomForest
+params:
+  n_estimators: 300
+  min_samples_split: 10
+  min_samples_leaf: 10
+  max_features: 0.5
+  n_jobs: 30
+policy:
+  name: clean-400-wells-seed2
+  total_wells: 400
+  apply_scaling: true
+  apply_presence: false
+  apply_rolling_stats: false
+  labels:
+  - ARENITO
+  - FOLHELHO
+  - SILTITO
+  - CALCILUTITO
+  - CALCARENITO
+  - ARGILITO
+  - CALCARIO
+  - CONGLOMERADO
+  - DIABASIO
+  - ANIDRITA
+  - AREIA
+  - DIAMICTITO
+  - MARGA
+  - ARGILA
+  - DOLOMITO
+  test_size: 0.2
+  random_state: 2
+  split: row
+trials: 1

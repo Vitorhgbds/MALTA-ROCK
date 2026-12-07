@@ -35,6 +35,8 @@ def build_argparser() -> argparse.ArgumentParser:
     run.add_argument("--split-file", default=None, dest="split_file",
                      help="JSON with explicit train_wells/test_wells.")
     run.add_argument("--output", default="results", help="Directory for results and well split.")
+    run.add_argument("--split-mode", default=None, choices=["well", "row"], dest="split_mode",
+                     help="Override the policy's split: 'well' (paper protocol) or 'row' (leakage check).")
     return parser
 
 
@@ -58,6 +60,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
             storage=f"sqlite:///{args.db_name}" if args.db_name else None,
             output_dir=args.output,
             split_file=args.split_file,
+            split_mode=args.split_mode,
         )
 
 

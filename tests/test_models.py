@@ -184,3 +184,43 @@ def test_config_runner_end_to_end(local_dataset, tmp_path):
     assert (tmp_path / "randomforest-policy-tiny" / "results.json").is_file()
     reloaded = MaltaRock.load_well_assignment(tmp_path / "randomforest-policy-tiny" / "well_split.json")
     assert set(reloaded["test_wells"]) == set(experiment["test_wells"])
+
+
+def test_lstm_rowwise_target_mask():
+    pytest.importorskip("torch")
+    from MaltaRock.data.split import _feature_columns, _frame_xy, row_test_mask, sort_rows
+
+    ordered = sort_rows(prepare_features(make_bronze_frame(n_wells=6, rows_per_well=40), window=3))
+    X, y = _frame_xy(ordered, _feature_columns(ordered, False))
+    is_test = row_test_mask(len(ordered), 0.2, 42)
+    model = MaltaRock.LSTM(sequence_length=5, hidden_size=8, num_layers=1, epochs=2,
+                           batch_size=64, num_workers=0, patience=1, device="cpu")
+    model.train(X, y, target_mask=~is_test)
+    labels, rows = model.predict_rows(X, target_mask=is_test)
+    assert is_test[rows].all()
+    results = model.evaluate(X, y, target_mask=is_test)
+    assert results["n_samples"] + results["n_rows_without_window"] == int(is_test.sum())
+
+
+@pytest.mark.parametrize("model_type", ["RandomForest", "LSTM"])
+def test_config_runner_rowwise(local_dataset, tmp_path, model_type):
+    if model_type == "LSTM":
+        pytest.importorskip("torch")
+        params = {"sequence_length": 3, "hidden_size": 8, "num_layers": 1, "epochs": 1,
+                  "batch_size": 64, "num_workers": 0, "device": "cpu"}
+    else:
+        params = {"n_estimators": 5, "n_jobs": 1}
+    from MaltaRock.run import run_experiment
+
+    config = {
+        "model_type": model_type,
+        "params": params,
+        "policy": {"name": "tiny", "total_wells": 8, "apply_scaling": True, "apply_presence": True,
+                   "apply_rolling_stats": False, "labels": ["ARENITO", "FOLHELHO"],
+                   "test_size": 0.25, "random_state": 42, "split": "row"},
+    }
+    results = run_experiment(config, data_path=local_dataset, output_dir=tmp_path)
+    assert results["experiment"]["split_mode"] == "row"
+    out = tmp_path / f"{model_type.lower()}-policy-tiny-rowwise"
+    assert (out / "results.json").is_file()
+    assert not (out / "well_split.json").exists()
